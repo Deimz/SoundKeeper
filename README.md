@@ -29,8 +29,6 @@
 
 Many soundbars, speakers, and headphones drop out or sleep after a short period without audio. This is common with TV soundbars used on a PC. SoundKeeper plays a very quiet burst of white noise on a timer, through the default output device, so the device stays awake without an audible tone.
 
-The packaged release and the current source do not offer the same set of controls. The difference is in Download & Installation below.
-
 ## ✨ Features
 
 - 🔇 **Quiet keep-alive** — White noise at a very low amplitude (0.0001 by default)
@@ -57,9 +55,9 @@ The packaged release and the current source do not offer the same set of control
 4. A green icon appears in the system tray.
 5. Optional: right-click the icon and enable launch at startup.
 
-The published executable is **[v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0)**. It keeps the device awake, and it includes the tray toggle, Windows startup, and single-instance protection. It does not include the settings menu, translations, saved preferences, or automatic sample rate.
+**[v1.1.0](https://github.com/Deimz/SoundKeeper/releases/tag/v1.1.0)** is the current release. It adds tray timing, six languages, saved preferences, automatic sample-rate selection, and an orange icon when playback fails.
 
-Those additions are on `main` and are not in the v1.0.0 file. Until the next release, use v1.0.0 for the basic keep-alive, or run the current source with the steps below. Replacing the executable later keeps `%APPDATA%\SoundKeeper\config.json`. Exit the running instance before you start another one.
+Coming from [v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0): quit the running instance, then replace `SoundKeeper.exe`. `%APPDATA%\SoundKeeper\config.json` is kept.
 
 GitHub’s automatic **Source code** archive is not the application.
 
@@ -282,8 +280,6 @@ Made for anyone whose soundbar goes to sleep in the middle of a quiet scene.
 
 不少回音壁、音箱和耳机会在一段静音后断开或休眠，接到电脑上的电视回音壁尤其常见。SoundKeeper 按间隔从默认输出设备播放极低振幅的白噪声，让设备保持唤醒，同时尽量听不见这段声音。
 
-已发布的安装包和当前源码提供的功能不一样，区别写在下面的「下载与安装」里。
-
 ## ✨ 功能
 
 - 🔇 **低音量保活** — 默认振幅 0.0001 的白噪声
@@ -310,9 +306,9 @@ Made for anyone whose soundbar goes to sleep in the middle of a quiet scene.
 4. 系统托盘会出现绿色图标。
 5. 可选：右键图标，启用开机启动。
 
-当前发布的程序是 **[v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0)**。它能保活，并包含托盘开关、开机启动和单实例保护。它没有设置菜单、翻译、偏好保存和自动采样率。
+当前版本是 **[v1.1.0](https://github.com/Deimz/SoundKeeper/releases/tag/v1.1.0)**。这一版加入托盘时间设置、六种语言、偏好保存、自动采样率，以及播放失败时的橙色图标。
 
-这些功能已经在 `main` 分支，尚未打进 v1.0.0。在下一个版本发布之前，基本保活用 v1.0.0，需要新菜单则按下面的步骤从源码运行。以后替换 exe 时，`%APPDATA%\SoundKeeper\config.json` 会保留。启动新实例前，先退出正在运行的程序。
+从 [v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0) 升级：先退出正在运行的程序，再替换 `SoundKeeper.exe`。`%APPDATA%\SoundKeeper\config.json` 会保留。
 
 GitHub 自动生成的 **Source code** 压缩包是源码，不是可执行程序。
 

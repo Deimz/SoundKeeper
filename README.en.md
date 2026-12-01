@@ -22,8 +22,6 @@
 
 Many soundbars, speakers, and headphones drop out or sleep after a short period without audio. This is common with TV soundbars used on a PC. SoundKeeper plays a very quiet burst of white noise on a timer, through the default output device, so the device stays awake without an audible tone.
 
-The packaged release and the current source do not offer the same set of controls. The difference is in Download & Installation below.
-
 ## ✨ Features
 
 - 🔇 **Quiet keep-alive** — White noise at a very low amplitude (0.0001 by default)
@@ -50,9 +48,9 @@ The packaged release and the current source do not offer the same set of control
 4. A green icon appears in the system tray.
 5. Optional: right-click the icon and enable launch at startup.
 
-The published executable is **[v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0)**. It keeps the device awake, and it includes the tray toggle, Windows startup, and single-instance protection. It does not include the settings menu, translations, saved preferences, or automatic sample rate.
+**[v1.1.0](https://github.com/Deimz/SoundKeeper/releases/tag/v1.1.0)** is the current release. It adds tray timing, six languages, saved preferences, automatic sample-rate selection, and an orange icon when playback fails.
 
-Those additions are on `main` and are not in the v1.0.0 file. Until the next release, use v1.0.0 for the basic keep-alive, or run the current source with the steps below. Replacing the executable later keeps `%APPDATA%\SoundKeeper\config.json`. Exit the running instance before you start another one.
+Coming from [v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0): quit the running instance, then replace `SoundKeeper.exe`. `%APPDATA%\SoundKeeper\config.json` is kept.
 
 GitHub’s automatic **Source code** archive is not the application.
 
