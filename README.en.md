@@ -1,176 +1,128 @@
-# SoundKeeper
+# 🔊 SoundKeeper
 
 **English** · [简体中文](README.zh-CN.md)
 
-Keep audio devices awake with quiet, periodic noise and a Windows system tray menu.
+<div align="center">
 
-This version extends [Deimz/SoundKeeper](https://github.com/Deimz/SoundKeeper), the
-original project by Deimz, with saved preferences, six interface languages, and
-automatic sample-rate selection. Thank you to the upstream author and contributors.
-The changes are proposed in [upstream PR #1](https://github.com/Deimz/SoundKeeper/pull/1).
+![GitHub release](https://img.shields.io/github/v/release/Deimz/SoundKeeper)
+![License](https://img.shields.io/github/license/Deimz/SoundKeeper)
+![Platform](https://img.shields.io/badge/platform-Windows-blue)
 
-[Fork releases](https://github.com/Jazzwind/SoundKeeper/releases) ·
-[Upstream project](https://github.com/Deimz/SoundKeeper) ·
-[Report an issue](https://github.com/Jazzwind/SoundKeeper/issues)
+**Keep your audio devices connected and active**
 
-## 📖 About
+[Download Latest Release](https://github.com/Deimz/SoundKeeper/releases/latest) | [Report Bug](https://github.com/Deimz/SoundKeeper/issues) | [Request Feature](https://github.com/Deimz/SoundKeeper/issues)
 
-**SoundKeeper** is a lightweight Windows application that helps prevent audio devices from entering standby mode due to inactivity.
-
-Some soundbars, speakers, and headphones enter standby after a period without
-audio. SoundKeeper periodically plays very low-amplitude white noise through the
-default output device. Effectiveness and audibility depend on the device, volume,
-and timing; there is no universal standby timeout or guaranteed keep-alive setting.
-
-## Compared with upstream
-
-The table compares this fork with [upstream commit `7c1fde4`](https://github.com/Deimz/SoundKeeper/tree/7c1fde480cac87edae8d88cc1ba674d4e1868585),
-the version this fork started from. It does not imply that later upstream versions
-will lack these improvements.
-
-| Area | Upstream baseline | This fork |
-| --- | --- | --- |
-| Interface languages | No language selector or system-language matching | Follow Windows UI preferences or choose English, Simplified Chinese, French, Russian, Spanish, or Arabic |
-| Timing controls | Edit constants in Python source | Five wait presets, three sound-duration presets, timing reset, and custom JSON values |
-| Persistent preferences | No separate preference file | Save and restore preferences in the current user's `config.json` |
-| Advanced configuration | Edit four constants in `soundkeeper.py` | Centralized source defaults plus validated JSON overrides for timing, amplitude, sample rate, and language |
-| Sample rate | Fixed source constant | Validate the device default with 44100/48000 Hz fallbacks, or validate a manually specified rate |
-| Playback failures | Exceptions are silently ignored | Orange tray icon, error status, and retries every five seconds |
-| High-DPI menus | No explicit DPI initialization or packaged DPI declaration | Per-Monitor V2 manifest and early source initialization with older-system fallbacks |
-| Documentation | English README | English-first bilingual homepage and standalone English/Chinese guides |
-
-Quiet periodic playback, native Windows tray menus, activation/pause, startup
-registration, and single-instance protection come from the original project.
-The default sound duration (1 second), wait (55 seconds after playback), and
-amplitude (0.0001) are preserved. Device compatibility still requires testing.
-
-## ✨ Features
-
-- 🔇 **Imperceptible Audio** - Plays white noise at a very low default amplitude
-- ⏱️ **Configurable Timing** - Choose the wait duration and sound duration from the tray menu
-- 🎯 **System Tray Integration** - Minimalist interface accessible from the taskbar
-- ✅ **Easy Toggle** - Enable/disable with a single click
-- 🚀 **Startup Option** - Configure to launch automatically with Windows
-- 🌍 **Languages** - Follow the Windows UI language or choose English, Chinese, French, Russian, Spanish, or Arabic
-- 💾 **Saved Preferences** - Keep your timing and language preferences across restarts
-- 🛡️ **Single Instance** - Prevents multiple instances from running simultaneously
-- 🪶 **Lightweight** - Tray settings use the existing dependencies, without an additional GUI framework
-
-## 📥 Download & Installation
-
-### 💻 For Regular Users (Recommended)
-
-A packaged Windows executable does not require a separate Python installation.
-
-1. Open this fork's [Releases page](https://github.com/Jazzwind/SoundKeeper/releases).
-2. If a release is available, download its attached executable or portable ZIP.
-3. Extract a ZIP before use, then run `SoundKeeper.exe` from a permanent folder.
-4. Right-click the green tray icon to configure timing, language, or startup.
-
-If no release is listed, build the current source using the instructions below.
-GitHub's automatically generated **Source code** ZIP is not a compiled application.
-An upstream release may not include this fork's tray settings or translations.
-Exit any older SoundKeeper instance before launching a replacement. Preferences
-remain in `%APPDATA%\SoundKeeper\config.json` when the executable is replaced.
+</div>
 
 ---
 
-### 👨‍💻 For Developers (Run from Source)
+## 📖 About
 
-If you want to modify the code or contribute to the project:
+**SoundKeeper** is a lightweight Windows application that prevents audio devices from entering standby because of silence.
 
-**Requirements:**
-- Python 3.9 or higher (dependency versions must support the chosen Python version)
-- Windows OS
+Many soundbars, speakers, and headphones drop out or sleep after a short period without audio. This is common with TV soundbars used on a PC. SoundKeeper plays a very quiet burst of white noise on a timer, through the default output device, so the device stays awake without an audible tone.
 
-**Installation Steps:**
+The packaged release and the current source do not offer the same set of controls. The difference is in Download & Installation below.
+
+## ✨ Features
+
+- 🔇 **Quiet keep-alive** — White noise at a very low amplitude (0.0001 by default)
+- ⏱️ **Timing you can change** — Wait and sound-duration presets in the tray menu
+- 🎯 **System tray** — A small icon in the notification area, no main window
+- ✅ **One-click toggle** — Pause or resume without quitting
+- 🚀 **Start with Windows** — Optional per-user startup registration
+- 🌍 **Six languages** — Follow Windows, or choose English, Simplified Chinese, French, Russian, Spanish, or Arabic
+- 💾 **Saved preferences** — Timing, language, amplitude, and sample rate survive restarts
+- 🎚️ **Automatic sample rate** — Uses the device default, then 44100 Hz and 48000 Hz if needed
+- 🟠 **Visible playback errors** — Orange icon, status text, and a retry every five seconds
+- 🛡️ **Single instance** — A second launch tells you the app is already running
+- 🪶 **Lightweight** — Native tray menus, no extra GUI toolkit
+
+## 📥 Download & Installation
+
+### 💻 For regular users
+
+**No Python required.**
+
+1. Open the [latest release](https://github.com/Deimz/SoundKeeper/releases/latest).
+2. Download `SoundKeeper.exe`.
+3. Put it in a folder you will keep, then double-click it. There is no installer.
+4. A green icon appears in the system tray.
+5. Optional: right-click the icon and enable launch at startup.
+
+The published executable is **[v1.0.0](https://github.com/Deimz/SoundKeeper/releases/tag/1.0.0)**. It keeps the device awake, and it includes the tray toggle, Windows startup, and single-instance protection. It does not include the settings menu, translations, saved preferences, or automatic sample rate.
+
+Those additions are on `main` and are not in the v1.0.0 file. Until the next release, use v1.0.0 for the basic keep-alive, or run the current source with the steps below. Replacing the executable later keeps `%APPDATA%\SoundKeeper\config.json`. Exit the running instance before you start another one.
+
+GitHub’s automatic **Source code** archive is not the application.
+
+---
+
+### 👨‍💻 For developers
+
+**Requirements**
+
+- Windows 10 or 11
+- Python 3.9 or newer
 
 ```powershell
-# Clone the repository
-git clone --branch tray-settings-and-localization https://github.com/Jazzwind/SoundKeeper.git
+git clone https://github.com/Deimz/SoundKeeper.git
 cd SoundKeeper
 
-# Create virtual environment
 python -m venv .venv
-
-# Use this environment explicitly; activation is not required
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# Run the application
 .\.venv\Scripts\python.exe soundkeeper.py
 ```
 
+Use that virtual environment’s Python directly. Activation is optional. In an editor, select `.venv\Scripts\python.exe` for this project.
+
 ## 🎮 Usage
 
-### Quick Start
+### Quick start
 
-1. **Launch SoundKeeper** - Double-click `SoundKeeper.exe`
-2. **Look for the icon** - A green icon appears in your system tray
-3. **Check the device** - Verify that it stays awake past its usual standby timeout
+1. Launch `SoundKeeper.exe`, or run `soundkeeper.py`.
+2. Find the icon in the system tray.
+3. Leave it running. The device should stay awake past its usual silence timeout.
 
-### System Tray Menu
+### Tray menu
 
-Right-click the icon to access:
+Right-click the icon:
 
-- **✅ Active (Keep-Alive)** - Toggle the keep-alive feature on/off
-  - 🟢 Green icon = Active
-  - ⚫ Grey icon = Paused
-- **🚀 Launch at Startup** - Register/unregister from Windows startup
-- **❌ Quit** - Exit the application
-- **⚙️ Settings** - Choose the wait duration and sound duration, or restore their defaults
-- **🌍 Language** - Follow the system or select one of the six supported languages
+- **Active** — Keep-alive on or off. Green is active, grey is paused. Resume plays immediately.
+- **Launch at Startup** — Register or remove the current user’s Windows login entry.
+- **Settings** — Wait duration, sound duration, or restore those two defaults.
+- **Language** — Follow the system, or pick a language. The menu updates immediately. Names are shown in their own language.
+- **Quit** — Stop playback and exit.
 
-An orange icon and an audio status message indicate a playback failure. SoundKeeper
-rechecks the output format and retries every five seconds until playback succeeds.
+An orange icon means playback failed. SoundKeeper checks the output format again and retries every five seconds. Green means playback is not reporting an error. It does not prove that a particular device will refuse to sleep.
 
-### Compatible Devices
+### Devices worth trying
 
-Potential uses include these audio devices; compatibility must be checked on the actual device:
+Compatibility has to be checked on the real device:
 
-- ✅ **Soundbars** (Samsung, LG, Sony, etc.) - Especially TV soundbars used with PCs
-- ✅ **Bluetooth Speakers** - Portable or desktop speakers with power-saving modes
-- ✅ **Wireless Headphones** - Any brand with aggressive auto-sleep features
-- ✅ **Home Theater Systems** - Bluetooth-enabled receivers and amplifiers
-- ✅ **Smart Speakers** - When used in Bluetooth mode
+- Soundbars (Samsung, LG, Sony, and others), including TV bars on a PC
+- Bluetooth speakers
+- Wireless headphones with an aggressive sleep timer
+- Bluetooth receivers and amplifiers
+- Smart speakers in Bluetooth mode
+
+A device can stay paired in Windows and still enter its own standby.
 
 ## ⚙️ Configuration
 
-Use the tray menu to change preferences without editing source code or rebuilding:
+Change timing and language from the tray. You do not need to edit code or rebuild for those.
 
 | Setting | Options | Default |
 | --- | --- | --- |
-| Wait duration | 30 s, 55 s, 4 min 55 s, 9 min 55 s, 14 min 55 s | 55 s |
+| Wait | 30 s, 55 s, 4 min 55 s, 9 min 55 s, 14 min 55 s | 55 s |
 | Sound duration | 0.01 s, 0.1 s, 1 s | 1 s |
-| Language | Follow system, English, Simplified Chinese, French, Russian, Spanish, Arabic | Follow system |
+| Language | Follow system, English, 简体中文, Français, Русский, Español, العربية | Follow system |
 
-### Source defaults
+The wait starts **after** the sound finishes. With the defaults, a new burst starts about every 56 seconds. A longer wait still has to be shorter than the device’s own timeout. A very short burst does not keep every device awake.
 
-Advanced users can customize the default configuration in the clearly marked
-source-defaults section near the top of `settings.py` before running from source
-or building an executable:
+### Preferences file
 
-```python
-DEFAULT_SAMPLE_RATE = "auto"  # Or a supported integer sample rate, e.g. 48000
-DEFAULT_DURATION = 1.0
-DEFAULT_INTERVAL = 55
-DEFAULT_AMPLITUDE = 0.0001
-DEFAULT_LANGUAGE = "auto"
-```
-
-On first launch, these defaults are used to create the JSON configuration. Valid
-existing JSON fields take precedence over source defaults, including after an exe
-upgrade. Missing or invalid fields use the corresponding source default.
-
-The wait starts **after playback finishes**. With the defaults, playback starts
-approximately every 56 seconds. Changing an audio preference during a wait starts
-a new wait using the selected duration; an in-progress sound finishes normally.
-Resuming from pause plays immediately. Longer waits must remain shorter than your
-device's standby timeout. Very short sounds may not keep every device awake.
-
-### JSON preferences
-
-Preferences are stored per Windows user in `%APPDATA%\SoundKeeper\config.json`.
-Exit the app before editing this file, then restart to apply custom values:
+Settings are stored per Windows user in `%APPDATA%\SoundKeeper\config.json`. Exit SoundKeeper before editing the file.
 
 ```json
 {
@@ -182,188 +134,112 @@ Exit the app before editing this file, then restart to apply custom values:
 }
 ```
 
-JSON timings are not limited to menu presets. For example, `wait_seconds: 45` and
-`duration_seconds: 0.5` are valid. A custom timing value appears as a checked,
-read-only menu entry until a preset is selected. Menu changes preserve amplitude
-and sample-rate preferences. No input window or amplitude/sample-rate menu is added.
+JSON values are not limited to the menu presets. `wait_seconds` accepts 0.1 to 86400, `duration_seconds` accepts 0.001 to 10, and `amplitude` accepts 0 to 1. Larger amplitudes can become audible. `sample_rate` is `"auto"` or an integer from 8000 to 192000 that the device actually supports. A fixed rate is an unquoted integer (`48000`), not `"48000"`. Language codes are quoted: `auto`, `en`, `zh-Hans`, `fr`, `ru`, `es`, `ar`. Invalid fields fall back one by one. A valid rate the device rejects is reported as an audio error.
 
-| JSON field | Accepted values |
-| --- | --- |
-| `wait_seconds` | Number from 0.1 to 86400 seconds |
-| `duration_seconds` | Number from 0.001 to 10 seconds |
-| `amplitude` | Number from 0 to 1; larger values may be audible |
-| `sample_rate` | `"auto"`, or an integer from 8000 to 192000 Hz supported by the output device |
+`auto` sample rate tries the device default for stereo float32, then 44100 Hz and 48000 Hz. Only the choice is saved, not the detected rate. `auto` language follows the Windows UI language list and uses English when nothing matches. Chinese variants use the Simplified Chinese translation.
 
-These ranges bound audio allocations and reject invalid numbers. They do not
-guarantee that every combination keeps a particular device awake. Source defaults
-should also use values within these ranges. Legacy `version` fields are ignored
-and omitted when the config is next saved.
+**Restore defaults** resets wait and duration only. Language, amplitude, sample rate, and startup registration stay as they are. Each launch starts with keep-alive enabled.
 
-For a fixed 48000 Hz rate and French menus, change these JSON fields:
+### Source defaults
 
-```json
-{
-  "sample_rate": 48000,
-  "language": "fr"
-}
+Before a from-source run or a build, the defaults live at the top of `settings.py`:
+
+```python
+DEFAULT_SAMPLE_RATE = "auto"  # or an integer such as 48000
+DEFAULT_DURATION = 1.0
+DEFAULT_INTERVAL = 55
+DEFAULT_AMPLITUDE = 0.0001
+DEFAULT_LANGUAGE = "auto"
 ```
 
-This is a partial example: other fields may be retained in your existing config.
-Use an unquoted integer for a fixed rate (`48000`, not `"48000"` or `48000.0`).
-Use the quoted string `"auto"` for automatic selection. Invalid values fall back to
-source defaults; a valid fixed rate that the device does not support produces an
-audio error. In `settings.py`, the equivalent assignments are
-`DEFAULT_SAMPLE_RATE = 48000` and `DEFAULT_LANGUAGE = "fr"`.
-JSON does not allow comments; do not add `#` or `//` annotations to the config file.
+On first launch these values create the JSON file. A valid field already in that file wins, including after you replace the executable.
 
-Language codes are `auto`, `en`, `zh-Hans`, `fr`, `ru`, `es`, and `ar`.
-They mean Follow system, English, Simplified Chinese, French, Russian, Spanish,
-and Arabic, respectively. Language codes must remain quoted strings in both JSON
-and Python.
-Follow system checks the Windows preferred UI languages in order and uses the first
-supported language family. Unsupported lists fall back to English; all Chinese
-variants currently use the Simplified Chinese translation. Language changes update
-the menu immediately. Language names are displayed in their own languages.
-
-Missing or invalid preferences use defaults. Settings are saved by atomic file
-replacement; a write failure is reported and changes remain usable for the current
-session. Restore defaults resets only the two timing preferences to the defaults
-bundled with the executable, preserving language, amplitude, sample-rate selection,
-and Windows startup registration. Each launch starts with keep-alive enabled.
-
-With `sample_rate: "auto"`, validate the current output device's
-default rate for stereo `float32` audio, then try 44100 and 48000 Hz if necessary,
-skipping duplicate candidates. The selected rate is used both to generate the
-samples and to play them. It is cached until the reported device changes or playback
-fails. Only the requested `"auto"` or fixed rate is saved, not the detected rate.
-A fixed rate is checked and used as specified; if unsupported, the app reports an
-audio error rather than silently selecting another rate. Detection does not change Windows audio
-settings or verify a device's standby behavior. Some drivers require an application
-restart after devices are connected or disconnected to refresh their device list.
-
-Noise amplitude defaults to `0.0001`. There is no manual
-input window or additional GUI dependency. Autostart remains managed by the Windows
-Run registry key rather than the JSON file.
-
-## 🔧 Building from Source
-
-To create your own executable:
+## 🔧 Building
 
 ```powershell
-# Install PyInstaller
 .\.venv\Scripts\python.exe -m pip install pyinstaller
-
-# Build the executable
-.\.venv\Scripts\python.exe -m PyInstaller --onefile --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
-
-# Alternatively, use the checked-in portable build specification
 .\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec
-
-# Find your .exe in the dist/ folder
 ```
+
+The executable is `dist\SoundKeeper.exe`. The spec file and the command below both attach `SoundKeeper.manifest` (Per-Monitor V2 DPI awareness, with fallbacks for older Windows):
+
+```powershell
+.\.venv\Scripts\python.exe -m PyInstaller --onefile --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
+```
+
+Close SoundKeeper before building if the exe is locked. A local one-file build was about 28 MiB. Size and memory use depend on Python, the dependencies, and the audio driver. One-file builds also need temporary disk space to unpack their runtime.
 
 ## 🐛 Troubleshooting
 
-### High-DPI menus
+### The device still sleeps
 
-The packaged executable declares Per-Monitor V2 DPI awareness, with fallbacks for
-older Windows versions. Source runs initialize DPI awareness before creating any
-tray windows or message boxes and preserve an existing host DPI policy. Both build
-commands above use the same manifest. Menus continue to use pystray's native Win32
-backend and Windows-drawn text; no custom font sizing or GUI dependency is added.
+- Confirm the tray icon is there and green.
+- Shorten the wait. If the burst is very short, go back to 1 second.
+- Compare the same silence with SoundKeeper stopped, then running.
 
-The manifest also preserves normal-user execution, Windows compatibility, Common
-Controls v6, and long-path support. DPI initialization failures do not prevent the
-keep-alive application from starting. Test builds should be checked at the target
-display scaling; mixed-DPI multi-monitor behavior is not guaranteed by the manifest
-alone. This change does not alter audio parameters or saved preferences.
+### The icon is orange
 
-### The audio device still disconnects
+- Check that an output device is available.
+- If you set a fixed sample rate, confirm the device supports it.
+- Reconnect the device, then quit and start SoundKeeper again. Some drivers refresh their device list only after a restart.
 
-- Make sure SoundKeeper is running (check system tray)
-- Verify the feature is enabled (icon should be green)
-- Select a shorter wait duration in the tray settings
-- If using a very short sound, try restoring the default 1-second duration
-- If the icon is orange, check that an output device is available; restart the app after reconnecting if necessary
+### "SoundKeeper is already running"
 
-### "SoundKeeper is already running" error
+- Only one instance is allowed.
+- Find the existing tray icon and quit it first.
 
-- Only one instance can run at a time
-- Check the system tray for an existing icon
-- Close it before launching again
+### No tray icon
 
-### Icon doesn't appear in system tray
+- Check the notification-area overflow and taskbar settings.
+- Check Task Manager in case the process exited.
 
-- Check Windows notification area settings
-- Make sure the application hasn't crashed (check Task Manager)
+## 📋 System requirements
 
-## Development checks
+- Windows 10 or 11, 64-bit
+- An audio output device
+- Python only if you run or build from source
 
-Run regression tests from the repository root after installing `requirements.txt`:
+## 🤝 Contributing
+
+Bugs, ideas, pull requests, and documentation fixes are welcome on [Deimz/SoundKeeper](https://github.com/Deimz/SoundKeeper).
+
+This homepage is generated. Edit `README.en.md` and `README.zh-CN.md`, then run:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/SyncReadme.py
+```
+
+`README.md` opens in English. **简体中文** on that page switches to Chinese. The application language is separate and comes from the tray menu. Check the guides with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts/SyncReadme.py --check
 ```
 
-Tests use temporary configuration files and mocked audio/registry operations. They
-do not play sound or change your Windows startup registration. Actual Bluetooth
-standby behavior and Arabic menu rendering should also be checked on Windows before
-publishing a release. Build size and memory use depend on dependency and driver versions.
-
-### Maintaining the bilingual homepage
-
-`README.md` defaults to English. Select **简体中文** at the top to reveal Chinese
-on the same page; select **English** to switch back. Modern browsers support the
-named, mutually exclusive disclosure sections. Older browsers can expand/collapse
-the language headings manually. This does not change the application's language.
-
-Edit `README.en.md` and `README.zh-CN.md`, then run:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/SyncReadme.py
-```
-
-The standalone guides also work as offline release documentation. Documentation
-changes do not require rebuilding the executable.
-
-## 📋 System Requirements
-
-- **OS:** Windows 10/11 (64-bit)
-- **RAM:** Depends on the Python, dependency, and audio-driver versions
-- **Download:** The locally verified portable executable is approximately 28.18 MiB; other builds may differ. One-file builds also need temporary disk space to extract their runtime.
-- **Audio:** Any audio output device
-
-## 🤝 Contributing
-
-Contributions are welcome! Feel free to:
-
-- 🐛 Report bugs
-- 💡 Suggest new features
-- 🔧 Submit pull requests
-- 📖 Improve documentation
+Tests use temporary config files and mocks. They do not play audio or change Windows startup.
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT. See [LICENSE](LICENSE).
 
 ## 🙏 Acknowledgments
 
-- Built with [pystray](https://github.com/moses-palmer/pystray) for system tray integration
-- Audio handling powered by [sounddevice](https://python-sounddevice.readthedocs.io/)
-- Original icon generated with Gemini, as credited by the upstream project
+- **[Jazzwind](https://github.com/Jazzwind)** added the tray settings, the six languages, saved preferences, automatic sample-rate selection, playback-error status, and high-DPI menus in [pull request #1](https://github.com/Deimz/SoundKeeper/pull/1). Thank you.
+- Tray integration uses [pystray](https://github.com/moses-palmer/pystray).
+- Playback uses [sounddevice](https://python-sounddevice.readthedocs.io/).
+- Images and samples use Pillow and NumPy.
+- The icon was generated with Gemini.
 
 ## 💬 Support
 
-- **Issues:** [GitHub Issues](https://github.com/Jazzwind/SoundKeeper/issues)
-- **Upstream:** [Deimz/SoundKeeper](https://github.com/Deimz/SoundKeeper)
+- [GitHub Issues](https://github.com/Deimz/SoundKeeper/issues)
 
 ---
 
 <div align="center">
 
-**If SoundKeeper helped you, please consider giving it a ⭐ on GitHub!**
+**If SoundKeeper helped you, a star on GitHub helps other people find it.**
 
-Made with ❤️ for frustrated Bluetooth users everywhere
+Made for anyone whose soundbar goes to sleep in the middle of a quiet scene.
 
 </div>
