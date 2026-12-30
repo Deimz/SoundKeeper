@@ -38,6 +38,7 @@ class Settings:
     amplitude: float = DEFAULT_AMPLITUDE
     sample_rate: Union[str, int] = DEFAULT_SAMPLE_RATE
     language: str = DEFAULT_LANGUAGE
+    output_name: str = ""
 
 
 def valid_number(value, minimum, maximum):
@@ -66,8 +67,10 @@ def load_settings(path):
     duration = data.get("duration_seconds")
     amplitude = data.get("amplitude")
     sample_rate = data.get("sample_rate")
+    output = data.get("output_name")
     language = data.get("language")
     return Settings(
+        output_name=output.strip() if isinstance(output, str) else "",
         wait_seconds=wait if valid_number(wait, 0.1, 86400) else defaults.wait_seconds,
         duration_seconds=(
             float(duration)

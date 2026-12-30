@@ -156,6 +156,49 @@ class AudioTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         self.output = soundkeeper.AudioOutput()
 
+    def test_pinned_output_never_falls_back_or_guesses(self):
+        tv = dict(self.device, name="TV")
+        speaker = dict(self.device, name="Speaker", index=12)
+        for devices in ([tv], [tv, speaker, speaker]):
+            with self.assertRaises(RuntimeError):
+                soundkeeper.resolve_output(devices, "Speaker")
+        self.assertIs(soundkeeper.resolve_output([tv, speaker], "Speaker"), speaker)
+        self.query.assert_not_called()
+        self.assertEqual(soundkeeper.resolve_output([], ""), self.device)
+
+    def test_reconnect_resolves_new_index_without_playing_on_tv(self):
+        tv = dict(self.device, name="TV")
+        before = dict(self.device, name="Speaker", index=5)
+        after = dict(before, index=9)
+        settings = Settings(output_name="Speaker", duration_seconds=0.01)
+        replies = []
+        inventories = [[tv, before], [tv], [tv, after]]
+        with patch("soundkeeper.stereo_outputs", side_effect=inventories), patch(
+            "soundkeeper.sd.play"
+        ) as play, patch("soundkeeper.sd.wait", return_value=None):
+            for _ in inventories:
+                connection = Mock()
+                soundkeeper.play_once(connection, settings)
+                replies.append(connection.send.call_args.args[0][1])
+                connection.close.assert_called_once()
+        self.assertEqual(replies, [True, False, True])
+        self.assertEqual([c.kwargs["device"] for c in play.call_args_list], [5, 9])
+        self.query.assert_not_called()
+
+    def test_excludes_capture_mono_and_other_hosts(self):
+        devices = [
+            self.device,
+            dict(self.device, max_output_channels=0),
+            dict(self.device, max_output_channels=1),
+            dict(self.device, hostapi=1),
+        ]
+        self.query.return_value = devices
+        with patch(
+            "soundkeeper.sd.query_hostapis",
+            return_value=[{"name": "Windows WASAPI"}, {"name": "MME"}],
+        ):
+            self.assertEqual(soundkeeper.stereo_outputs(), [self.device])
+
     def test_prefers_default_and_caches_checks(self):
         self.assertEqual(self.output.select_format(), (2, 96000))
         self.assertEqual(self.output.select_format(), (2, 96000))
@@ -201,7 +244,10 @@ class AudioTests(unittest.TestCase):
         self.assertIsNone(self.output.samplerate)
 
     def test_playback_uses_selected_rate_duration_and_configured_amplitude(self):
-        with patch("soundkeeper.sd.play") as play, patch("soundkeeper.sd.wait"):
+        with (
+            patch("soundkeeper.sd.play") as play,
+            patch("soundkeeper.sd.wait", return_value=None),
+        ):
             self.output.play(0.01, 0.0002, "auto")
         noise, rate = play.call_args.args
         self.assertEqual(rate, 96000)
@@ -291,6 +337,16 @@ class MenuTests(unittest.TestCase):
                 language="en",
             ),
         )
+
+    def test_pin_survives_disconnect_and_can_be_cleared(self):
+        self.app.output.names = ("Speaker",)
+        menu = self.app.icon.menu.items[4].submenu
+        list(menu)[1](self.app.icon)
+        self.app.output.names = ()
+        self.assertEqual(load_settings(self.path).output_name, "Speaker")
+        self.assertTrue(list(menu)[1].checked)
+        next(iter(menu))(self.app.icon)
+        self.assertEqual(load_settings(self.path).output_name, "")
 
     def test_quit_interrupts_long_wait(self):
         played = threading.Event()

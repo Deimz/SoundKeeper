@@ -27,7 +27,7 @@
 
 **SoundKeeper** is a lightweight Windows application that prevents audio devices from entering standby because of silence.
 
-Many soundbars, speakers, and headphones drop out or sleep after a short period without audio. This is common with TV soundbars used on a PC. SoundKeeper plays a very quiet burst of white noise on a timer, through the default output device, so the device stays awake without an audible tone.
+Many soundbars, speakers, and headphones drop out or sleep after a short period without audio. This is common with TV soundbars used on a PC. SoundKeeper plays a very quiet burst of white noise on a timer, through the selected output device, so the device stays awake without an audible tone.
 
 ## ✨ Features
 
@@ -97,6 +97,7 @@ Right-click the icon:
 - **Launch at Startup** — Register or remove the current user’s Windows login entry.
 - **Settings** — Wait duration, sound duration, or restore those two defaults.
 - **Language** — Follow the system, or pick a language. The menu updates immediately. Names are shown in their own language.
+- **Keep-alive output** — Follow the system default or choose a stereo WASAPI device. For example, keep a Bluetooth speaker awake while other apps play through a TV.
 - **Quit** — Stop playback and exit.
 
 An orange icon means playback failed. SoundKeeper checks the output format again and retries every five seconds. Green means playback is not reporting an error. It does not prove that a particular device will refuse to sleep.
@@ -125,6 +126,12 @@ Change timing and language from the tray. You do not need to edit code or rebuil
 
 The wait starts **after** the sound finishes. With the defaults, a new burst starts about every 56 seconds. A longer wait still has to be shorter than the device’s own timeout. A very short burst does not keep every device awake.
 
+### Output selection and playback logs
+
+The device list refreshes on each playback attempt. An empty `output_name` follows Windows. Choosing a device saves its full name. If that name is missing or matches multiple outputs, SoundKeeper retries without playing elsewhere. Once Windows reconnects the device, the next attempt can use it again.
+
+Check `%APPDATA%\SoundKeeper\playback.log` for timestamps, device names, playback settings and errors. The log rotates at 256 KiB and keeps one backup.
+
 ### Preferences file
 
 Settings are stored per Windows user in `%APPDATA%\SoundKeeper\config.json`. Exit SoundKeeper before editing the file.
@@ -135,7 +142,8 @@ Settings are stored per Windows user in `%APPDATA%\SoundKeeper\config.json`. Exi
   "duration_seconds": 1.0,
   "amplitude": 0.0001,
   "sample_rate": "auto",
-  "language": "auto"
+  "language": "auto",
+  "output_name": ""
 }
 ```
 
@@ -143,7 +151,7 @@ JSON values are not limited to the menu presets. `wait_seconds` accepts 0.1 to 8
 
 `auto` sample rate tries the device default for stereo float32, then 44100 Hz and 48000 Hz. Only the choice is saved, not the detected rate. `auto` language follows the Windows UI language list and uses English when nothing matches. Chinese variants use the Simplified Chinese translation.
 
-**Restore defaults** resets wait and duration only. Language, amplitude, sample rate, and startup registration stay as they are. Each launch starts with keep-alive enabled.
+**Restore defaults** resets wait and duration only. Output selection, language, amplitude, sample rate, and startup registration stay as they are. Each launch starts with keep-alive enabled.
 
 ### Source defaults
 
@@ -186,7 +194,7 @@ Close SoundKeeper before building if the exe is locked. A local one-file build w
 
 - Check that an output device is available.
 - If you set a fixed sample rate, confirm the device supports it.
-- Reconnect the device, then quit and start SoundKeeper again. Some drivers refresh their device list only after a restart.
+- Reconnect the device in Windows. If its name changed, select it again under **Keep-alive output**.
 
 ### "SoundKeeper is already running"
 
@@ -278,7 +286,7 @@ Made for anyone whose soundbar goes to sleep in the middle of a quiet scene.
 
 **SoundKeeper** 是一个轻量的 Windows 程序，用来避免音频设备因为长时间无声而进入待机。
 
-不少回音壁、音箱和耳机会在一段静音后断开或休眠，接到电脑上的电视回音壁尤其常见。SoundKeeper 按间隔从默认输出设备播放极低振幅的白噪声，让设备保持唤醒，同时尽量听不见这段声音。
+不少回音壁、音箱和耳机会在一段静音后断开或休眠，接到电脑上的电视回音壁尤其常见。SoundKeeper 按间隔从选定的输出设备播放极低振幅的白噪声，让设备保持唤醒，同时尽量听不见这段声音。
 
 ## ✨ 功能
 
@@ -348,6 +356,7 @@ python -m venv .venv
 - **开机启动** — 注册或取消当前用户的 Windows 登录启动项。
 - **设置** — 选择等待时长、播放时长，或只恢复这两项的默认值。
 - **语言** — 跟随系统或手动选择。菜单会马上更新，语言名称用各自的语言显示。
+- **保活输出** — 跟随系统默认输出，或选择一个 WASAPI 立体声设备。例如，在电视播放其他声音时，仍可单独给蓝牙音箱保活。
 - **退出** — 停止播放并退出。
 
 橙色图标表示播放失败。程序会重新检查输出格式，并每 5 秒重试一次。绿色只表示当前没有报播放错误，不能保证某台设备一定不待机。
@@ -376,6 +385,12 @@ Windows 里显示仍已连接，不代表设备自己没有待机。
 
 等待从**本次播放结束之后**开始计算。默认播放 1 秒、再等 55 秒，两次播放开始之间大约 56 秒。等待时长仍应短于设备自己的待机时间。很短的声音不一定能唤醒所有设备。
 
+### 输出选择与播放日志
+
+每次尝试播放时都会刷新设备列表。`output_name` 留空时跟随系统默认输出。选择设备后，程序会保存完整设备名。找不到该设备或有多个同名设备时，程序会重试，避免误发到其他设备。Windows 重新连接音箱后，程序可在下次尝试时恢复播放。
+
+在 `%APPDATA%\SoundKeeper\playback.log` 中可查看时间、设备名、播放参数和错误。日志达到 256 KiB 后轮换，保留一份备份。
+
 ### 偏好文件
 
 每个 Windows 用户一份：`%APPDATA%\SoundKeeper\config.json`。修改前先退出 SoundKeeper。
@@ -386,7 +401,8 @@ Windows 里显示仍已连接，不代表设备自己没有待机。
   "duration_seconds": 1.0,
   "amplitude": 0.0001,
   "sample_rate": "auto",
-  "language": "auto"
+  "language": "auto",
+  "output_name": ""
 }
 ```
 
@@ -394,7 +410,7 @@ JSON 数值不限于菜单预设。`wait_seconds` 为 0.1 到 86400 秒，`durat
 
 采样率为 `auto` 时，先检查设备默认值能否用于立体声 float32，再尝试 44100 Hz 和 48000 Hz。文件里只保存你的选择，不保存检测结果。语言为 `auto` 时按 Windows 界面语言顺序匹配，没有支持的语言就用英文。各种中文区域设置目前都显示简体中文。
 
-**恢复默认**只重置等待时长和播放时长。语言、振幅、采样率和开机启动保持不变。每次启动时保活都是开启的。
+**恢复默认**只重置等待时长和播放时长。保活输出、语言、振幅、采样率和开机启动保持不变。每次启动时保活都是开启的。
 
 ### 源码默认值
 
@@ -437,7 +453,7 @@ DEFAULT_LANGUAGE = "auto"
 
 - 确认有可用的输出设备。
 - 如果指定了固定采样率，确认设备支持它。
-- 重新连接设备后，退出并再次启动。有些驱动只有重启程序才会刷新设备列表。
+- 在 Windows 中重新连接设备。若设备已改名，请在「保活输出」里重新选择。
 
 ### 提示程序已在运行
 

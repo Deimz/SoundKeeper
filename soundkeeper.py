@@ -1,6 +1,9 @@
 """Keep audio devices awake with quiet, periodic noise and a Windows tray menu."""
 
 import ctypes
+import logging
+import multiprocessing as mp
+from logging.handlers import RotatingFileHandler
 import subprocess
 import sys
 import threading
@@ -125,8 +128,9 @@ class AudioOutput:
         self.device_key = None
         self.samplerate = None
 
-    def select_format(self, sample_rate="auto"):
-        device = sd.query_devices(kind="output")
+    def select_format(self, sample_rate="auto", device=None):
+        if device is None:
+            device = sd.query_devices(kind="output")
         key = (
             device["index"],
             device["name"],
@@ -157,17 +161,89 @@ class AudioOutput:
         self.invalidate()
         raise sd.PortAudioError("No supported stereo output sample rate")
 
-    def play(self, duration, amplitude, sample_rate):
+    def play(self, duration, amplitude, sample_rate, device=None):
         try:
-            device, rate = self.select_format(sample_rate)
+            device, rate = self.select_format(sample_rate, device)
             noise = np.random.uniform(
                 -amplitude, amplitude, (max(1, int(rate * duration)), 2)
             ).astype(np.float32)
             sd.play(noise, rate, device=device)
-            sd.wait()
+            status = sd.wait()
+            if status:
+                raise RuntimeError(str(status))
         except Exception:
             self.invalidate()
             raise
+
+
+def stereo_outputs():
+    apis = sd.query_hostapis()
+    return [
+        d
+        for d in sd.query_devices()
+        if d["max_output_channels"] >= 2
+        and apis[d["hostapi"]]["name"] == "Windows WASAPI"
+    ]
+
+
+def resolve_output(outputs, name):
+    if not name:
+        return sd.query_devices(kind="output")
+    matches = [d for d in outputs if d["name"] == name]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Expected one stereo WASAPI output {name!r}, found {len(matches)}"
+        )
+    return matches[0]
+
+
+def play_once(connection, settings):
+    # A fresh PortAudio inventory also handles Bluetooth reconnects and new IDs.
+    names = ()
+    selected = settings.output_name or "default"
+    try:
+        outputs = stereo_outputs()
+        names = tuple(sorted({d["name"] for d in outputs}))
+        device = resolve_output(outputs, settings.output_name)
+        selected = device["name"]
+        output = AudioOutput()
+        output.play(
+            settings.duration_seconds, settings.amplitude, settings.sample_rate, device
+        )
+        result = (names, True, f"{selected} @ {output.samplerate:g} Hz")
+    except Exception as exc:
+        result = (names, False, f"{selected}: {exc!r}")
+    connection.send(result)
+    connection.close()
+
+
+class PlaybackWorker:
+    names = ()
+
+    def play(self, settings, stopped):
+        # Isolate stalled drivers so the tray can quit and subsequent pulses retry.
+        receiver, sender = mp.Pipe(duplex=False)
+        with receiver, sender:
+            process = mp.Process(target=play_once, args=(sender, settings), daemon=True)
+            process.start()
+            sender.close()
+            try:
+                deadline = time.monotonic() + settings.duration_seconds + 15
+                while not receiver.poll(0.1):
+                    if stopped.is_set():
+                        return
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Playback timed out")
+                self.names, success, message = receiver.recv()
+                if not success:
+                    raise RuntimeError(message)
+                return message
+            finally:
+                process.join(0.5)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(1)
+                process.close()
 
 
 class SoundKeeper:
@@ -180,7 +256,7 @@ class SoundKeeper:
         self.stopped = threading.Event()
         self.audio_active = True
         self.audio_error = False
-        self.output = AudioOutput()
+        self.output = PlaybackWorker()
         self.icon = pystray.Icon(APP_NAME, create_icon_image("green"), APP_NAME)
         self.icon.menu = self.create_menu()
 
@@ -254,6 +330,17 @@ class SoundKeeper:
             ),
         )
 
+    def output_items(self):
+        selected = self.settings.output_name
+        names = sorted(set(self.output.names) | {selected} - {""})
+        for name in ["", *names]:
+            yield item(
+                name.replace("&", "&&") or self.text("default_output"),
+                self.change_setting("output_name", name),
+                checked=lambda entry, name=name: self.settings.output_name == name,
+                radio=True,
+            )
+
     def create_menu(self):
         languages = {"auto": None, **LANGUAGE_NAMES}
         language_menu = pystray.Menu(
@@ -294,6 +381,7 @@ class SoundKeeper:
                 ),
             ),
             item(lambda menu_item: self.text("language"), language_menu),
+            item(lambda entry: self.text("output"), pystray.Menu(self.output_items)),
             item(
                 lambda menu_item: self.text("audio_error"),
                 None,
@@ -342,34 +430,26 @@ class SoundKeeper:
             if not active:
                 self.wake.wait()
                 continue
+            previous = self.output.names
             try:
-                self.output.play(
-                    settings.duration_seconds, settings.amplitude, settings.sample_rate
-                )
-                self.set_audio_error(False)
-            except Exception:
-                self.set_audio_error(True)
-            if self.stopped.is_set():
-                break
-            if self.audio_error:
-                # Long user intervals must not delay recovery after an audio failure.
-                self.wake.wait(5)
-                continue
-
-            # The interval starts after playback, rather than between playback starts.
-            deadline = time.monotonic() + settings.wait_seconds
-            while not self.stopped.is_set():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                result = self.output.play(settings, self.stopped)
+                if self.stopped.is_set():
                     break
-                if self.wake.wait(remaining):
-                    self.wake.clear()
-                    with self.lock:
-                        active = self.audio_active
-                        settings = self.settings
-                    if not active:
-                        break
-                    deadline = time.monotonic() + settings.wait_seconds
+                logging.info(
+                    "Played %s duration=%gs amplitude=%g wait=%gs",
+                    result,
+                    settings.duration_seconds,
+                    settings.amplitude,
+                    settings.wait_seconds,
+                )
+                error = False
+            except Exception as exc:
+                logging.warning("Playback failed for %r: %s", settings.output_name, exc)
+                error = True
+            self.set_audio_error(error)
+            if previous != self.output.names and not self.stopped.is_set():
+                self.icon.update_menu()
+            self.wake.wait(5 if error else settings.wait_seconds)
 
     def quit(self, icon, menu_item):
         self.stopped.set()
@@ -403,6 +483,21 @@ def main():
     if mutex is None:
         return
     try:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handler = RotatingFileHandler(
+                path.with_name("playback.log"),
+                maxBytes=262144,
+                backupCount=1,
+                encoding="utf-8",
+            )
+            logging.basicConfig(
+                level=logging.INFO,
+                handlers=[handler],
+                format="%(asctime)s %(levelname)s %(message)s",
+            )
+        except OSError:
+            pass
         SoundKeeper(path).run()
     finally:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -412,4 +507,5 @@ def main():
 
 
 if __name__ == "__main__":
+    mp.freeze_support()
     main()
