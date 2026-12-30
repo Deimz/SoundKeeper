@@ -5,6 +5,9 @@ from ctypes import wintypes
 
 TRANSLATIONS = {
     "en": {
+        "move_startup": "Use this copy at startup",
+        "output": "Keep-alive output",
+        "default_output": "System default",
         "active": "Active (Keep-Alive)",
         "startup": "Launch at Startup",
         "settings": "Settings",
@@ -24,6 +27,9 @@ TRANSLATIONS = {
         "already_running": "SoundKeeper is already running!",
     },
     "zh-Hans": {
+        "move_startup": "改用当前版本开机启动",
+        "output": "保活输出",
+        "default_output": "跟随系统默认输出",
         "active": "启用音频保活",
         "startup": "开机启动",
         "settings": "设置",
@@ -41,6 +47,9 @@ TRANSLATIONS = {
         "already_running": "SoundKeeper 已在运行！",
     },
     "fr": {
+        "move_startup": "Utiliser cette copie au démarrage",
+        "output": "Sortie audio",
+        "default_output": "Par défaut du système",
         "active": "Actif (Keep-Alive)",
         "startup": "Lancer au démarrage",
         "settings": "Paramètres",
@@ -61,6 +70,9 @@ TRANSLATIONS = {
         "already_running": "SoundKeeper est déjà en cours d'exécution !",
     },
     "ru": {
+        "move_startup": "Запускать эту копию при входе",
+        "output": "Аудиовыход",
+        "default_output": "По умолчанию",
         "active": "Поддерживать аудиоустройство активным",
         "startup": "Запускать при входе в Windows",
         "settings": "Настройки",
@@ -81,6 +93,9 @@ TRANSLATIONS = {
         "already_running": "SoundKeeper уже запущен!",
     },
     "es": {
+        "move_startup": "Usar esta copia al iniciar",
+        "output": "Salida de audio",
+        "default_output": "Predeterminada del sistema",
         "active": "Activo (Keep-Alive)",
         "startup": "Iniciar con Windows",
         "settings": "Configuración",
@@ -101,6 +116,9 @@ TRANSLATIONS = {
         "already_running": "¡SoundKeeper ya está en ejecución!",
     },
     "ar": {
+        "move_startup": "استخدام هذه النسخة عند بدء التشغيل",
+        "output": "مخرج الصوت",
+        "default_output": "افتراضي النظام",
         "active": "إبقاء جهاز الصوت نشطًا",
         "startup": "التشغيل عند بدء Windows",
         "settings": "الإعدادات",

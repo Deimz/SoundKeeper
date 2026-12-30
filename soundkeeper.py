@@ -1,16 +1,21 @@
 """Keep audio devices awake with quiet, periodic noise and a Windows tray menu."""
 
 import ctypes
+import logging
+import math
+import multiprocessing as mp
+import random
 import subprocess
 import sys
 import threading
 import time
 import winreg
+from array import array
 from ctypes import wintypes
 from dataclasses import replace
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-import numpy as np
 import pystray
 import sounddevice as sd
 from PIL import Image, ImageDraw
@@ -28,6 +33,7 @@ from settings import (
 from translations import preferred_ui_languages, resolve_language, translate
 
 APP_NAME = "SoundKeeper"
+APP_TITLE = APP_NAME
 STARTUP_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
@@ -88,13 +94,28 @@ def check_single_instance(language):
     return handle
 
 
-def get_startup_status():
+def registered_startup():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, STARTUP_KEY) as key:
-            winreg.QueryValueEx(key, APP_NAME)
-        return True
+            return winreg.QueryValueEx(key, APP_NAME)[0]
     except OSError:
-        return False
+        return None
+
+
+def other_startup():
+    registered = registered_startup()
+    return registered is not None and registered != startup_command()
+
+
+def set_startup(enabled):
+    # A single named value is shared across upgrades and portable copies.
+    with winreg.CreateKeyEx(
+        winreg.HKEY_CURRENT_USER, STARTUP_KEY, 0, winreg.KEY_SET_VALUE
+    ) as key:
+        if enabled:
+            winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, startup_command())
+        else:
+            winreg.DeleteValue(key, APP_NAME)
 
 
 def startup_command():
@@ -125,8 +146,9 @@ class AudioOutput:
         self.device_key = None
         self.samplerate = None
 
-    def select_format(self, sample_rate="auto"):
-        device = sd.query_devices(kind="output")
+    def select_format(self, sample_rate="auto", device=None):
+        if device is None:
+            device = sd.query_devices(kind="output")
         key = (
             device["index"],
             device["name"],
@@ -143,7 +165,7 @@ class AudioOutput:
             else (sample_rate,)
         )
         for rate in rates:
-            if not np.isfinite(rate) or rate <= 0:
+            if not math.isfinite(rate) or rate <= 0:
                 continue
             try:
                 sd.check_output_settings(
@@ -157,17 +179,103 @@ class AudioOutput:
         self.invalidate()
         raise sd.PortAudioError("No supported stereo output sample rate")
 
-    def play(self, duration, amplitude, sample_rate):
+    def play(self, duration, amplitude, sample_rate, device=None):
         try:
-            device, rate = self.select_format(sample_rate)
-            noise = np.random.uniform(
-                -amplitude, amplitude, (max(1, int(rate * duration)), 2)
-            ).astype(np.float32)
-            sd.play(noise, rate, device=device)
-            sd.wait()
+            device, rate = self.select_format(sample_rate, device)
+            # Interleaved stereo float32, bounded even for 10 s at 192 kHz.
+            blocks = noise_blocks(max(1, int(rate * duration)), amplitude)
+            first = next(blocks)
+            with sd.RawOutputStream(
+                device=device, samplerate=rate, channels=2, dtype="float32"
+            ) as stream:
+                underflow = stream.write(first)
+                for block in blocks:
+                    underflow |= stream.write(block)
+                if underflow:
+                    raise RuntimeError("Audio output underflow")
         except Exception:
             self.invalidate()
             raise
+
+
+def noise_blocks(frames, amplitude):
+    """Generate at most 32 KiB of stereo samples per block without BLAS."""
+    while frames:
+        count = min(frames, 4096)
+        yield array(
+            "f", ((2 * random.random() - 1) * amplitude for _ in range(2 * count))
+        )
+        frames -= count
+
+
+def stereo_outputs():
+    apis = sd.query_hostapis()
+    return [
+        d
+        for d in sd.query_devices()
+        if d["max_output_channels"] >= 2
+        and apis[d["hostapi"]]["name"] == "Windows WASAPI"
+    ]
+
+
+def resolve_output(outputs, name):
+    if not name:
+        return sd.query_devices(kind="output")
+    matches = [d for d in outputs if d["name"] == name]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Expected one stereo WASAPI output {name!r}, found {len(matches)}"
+        )
+    return matches[0]
+
+
+def play_once(connection, settings):
+    # A fresh PortAudio inventory also handles Bluetooth reconnects and new IDs.
+    names = ()
+    selected = settings.output_name or "default"
+    try:
+        outputs = stereo_outputs()
+        names = tuple(sorted({d["name"] for d in outputs}))
+        device = resolve_output(outputs, settings.output_name)
+        selected = device["name"]
+        output = AudioOutput()
+        output.play(
+            settings.duration_seconds, settings.amplitude, settings.sample_rate, device
+        )
+        result = (names, True, f"{selected} @ {output.samplerate:g} Hz")
+    except Exception as exc:
+        result = (names, False, f"{selected}: {exc!r}")
+    connection.send(result)
+    connection.close()
+
+
+class PlaybackWorker:
+    names = ()
+
+    def play(self, settings, stopped):
+        # Isolate stalled drivers so the tray can quit and subsequent pulses retry.
+        receiver, sender = mp.Pipe(duplex=False)
+        with receiver, sender:
+            process = mp.Process(target=play_once, args=(sender, settings), daemon=True)
+            process.start()
+            sender.close()
+            try:
+                deadline = time.monotonic() + settings.duration_seconds + 15
+                while not receiver.poll(0.1):
+                    if stopped.is_set():
+                        return
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Playback timed out")
+                self.names, success, message = receiver.recv()
+                if not success:
+                    raise RuntimeError(message)
+                return message
+            finally:
+                process.join(0.5)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(1)
+                process.close()
 
 
 class SoundKeeper:
@@ -180,8 +288,8 @@ class SoundKeeper:
         self.stopped = threading.Event()
         self.audio_active = True
         self.audio_error = False
-        self.output = AudioOutput()
-        self.icon = pystray.Icon(APP_NAME, create_icon_image("green"), APP_NAME)
+        self.output = PlaybackWorker()
+        self.icon = pystray.Icon(APP_NAME, create_icon_image("green"), APP_TITLE)
         self.icon.menu = self.create_menu()
 
     def text(self, key, **values):
@@ -199,7 +307,7 @@ class SoundKeeper:
             active, error = self.audio_active, self.audio_error
         color = "orange" if active and error else "green" if active else "grey"
         self.icon.icon = create_icon_image(color)
-        self.icon.title = self.text("audio_error") if active and error else APP_NAME
+        self.icon.title = self.text("audio_error") if active and error else APP_TITLE
         self.icon.update_menu()
 
     def persist_settings(self):
@@ -254,6 +362,17 @@ class SoundKeeper:
             ),
         )
 
+    def output_items(self):
+        selected = self.settings.output_name
+        names = sorted(set(self.output.names) | {selected} - {""})
+        for name in ["", *names]:
+            yield item(
+                name.replace("&", "&&") or self.text("default_output"),
+                self.change_setting("output_name", name),
+                checked=lambda entry, name=name: self.settings.output_name == name,
+                radio=True,
+            )
+
     def create_menu(self):
         languages = {"auto": None, **LANGUAGE_NAMES}
         language_menu = pystray.Menu(
@@ -276,7 +395,7 @@ class SoundKeeper:
             item(
                 lambda menu_item: self.text("startup"),
                 self.toggle_startup,
-                checked=lambda menu_item: get_startup_status(),
+                checked=lambda menu_item: registered_startup() is not None,
             ),
             item(
                 lambda menu_item: self.text("settings"),
@@ -294,11 +413,17 @@ class SoundKeeper:
                 ),
             ),
             item(lambda menu_item: self.text("language"), language_menu),
+            item(lambda entry: self.text("output"), pystray.Menu(self.output_items)),
             item(
                 lambda menu_item: self.text("audio_error"),
                 None,
                 enabled=False,
                 visible=lambda menu_item: self.audio_active and self.audio_error,
+            ),
+            item(
+                lambda entry: self.text("move_startup"),
+                self.move_startup,
+                visible=lambda entry: other_startup(),
             ),
             pystray.Menu.SEPARATOR,
             item(lambda menu_item: self.text("quit"), self.quit),
@@ -311,19 +436,17 @@ class SoundKeeper:
         self.refresh_icon()
 
     def toggle_startup(self, icon, menu_item):
+        self.update_startup(registered_startup() is None)
+
+    def move_startup(self, icon, menu_item):
+        self.update_startup(True)
+
+    def update_startup(self, enabled):
         try:
-            enabled = get_startup_status()
-            with winreg.CreateKeyEx(
-                winreg.HKEY_CURRENT_USER, STARTUP_KEY, 0, winreg.KEY_SET_VALUE
-            ) as key:
-                if enabled:
-                    winreg.DeleteValue(key, APP_NAME)
-                else:
-                    winreg.SetValueEx(
-                        key, APP_NAME, 0, winreg.REG_SZ, startup_command()
-                    )
+            set_startup(enabled)
         except OSError:
             self.icon.notify(self.text("startup_error"), APP_NAME)
+        self.icon.update_menu()
 
     def set_audio_error(self, error):
         with self.lock:
@@ -342,39 +465,30 @@ class SoundKeeper:
             if not active:
                 self.wake.wait()
                 continue
+            previous = self.output.names
             try:
-                self.output.play(
-                    settings.duration_seconds, settings.amplitude, settings.sample_rate
-                )
-                self.set_audio_error(False)
-            except Exception:
-                self.set_audio_error(True)
-            if self.stopped.is_set():
-                break
-            if self.audio_error:
-                # Long user intervals must not delay recovery after an audio failure.
-                self.wake.wait(5)
-                continue
-
-            # The interval starts after playback, rather than between playback starts.
-            deadline = time.monotonic() + settings.wait_seconds
-            while not self.stopped.is_set():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                result = self.output.play(settings, self.stopped)
+                if self.stopped.is_set():
                     break
-                if self.wake.wait(remaining):
-                    self.wake.clear()
-                    with self.lock:
-                        active = self.audio_active
-                        settings = self.settings
-                    if not active:
-                        break
-                    deadline = time.monotonic() + settings.wait_seconds
+                logging.info(
+                    "Played %s duration=%gs amplitude=%g wait=%gs",
+                    result,
+                    settings.duration_seconds,
+                    settings.amplitude,
+                    settings.wait_seconds,
+                )
+                error = False
+            except Exception as exc:
+                logging.warning("Playback failed for %r: %s", settings.output_name, exc)
+                error = True
+            self.set_audio_error(error)
+            if previous != self.output.names and not self.stopped.is_set():
+                self.icon.update_menu()
+            self.wake.wait(5 if error else settings.wait_seconds)
 
     def quit(self, icon, menu_item):
         self.stopped.set()
         self.wake.set()
-        sd.stop()
         icon.stop()
 
     def run(self):
@@ -389,7 +503,6 @@ class SoundKeeper:
         finally:
             self.stopped.set()
             self.wake.set()
-            sd.stop()
             if worker.ident is not None:
                 worker.join(timeout=5)
 
@@ -403,6 +516,22 @@ def main():
     if mutex is None:
         return
     try:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handler = RotatingFileHandler(
+                path.with_name("playback.log"),
+                maxBytes=262144,
+                backupCount=1,
+                encoding="utf-8",
+            )
+            logging.basicConfig(
+                level=logging.INFO,
+                handlers=[handler],
+                format="%(asctime)s %(levelname)s %(message)s",
+            )
+        except OSError:
+            pass
+        logging.info("Starting %s from %s", APP_TITLE, startup_command())
         SoundKeeper(path).run()
     finally:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -412,4 +541,5 @@ def main():
 
 
 if __name__ == "__main__":
+    mp.freeze_support()
     main()

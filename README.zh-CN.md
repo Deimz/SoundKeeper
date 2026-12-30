@@ -20,7 +20,7 @@
 
 **SoundKeeper** 是一个轻量的 Windows 程序，用来避免音频设备因为长时间无声而进入待机。
 
-不少回音壁、音箱和耳机会在一段静音后断开或休眠，接到电脑上的电视回音壁尤其常见。SoundKeeper 按间隔从默认输出设备播放极低振幅的白噪声，让设备保持唤醒，同时尽量听不见这段声音。
+不少回音壁、音箱和耳机会在一段静音后断开或休眠，接到电脑上的电视回音壁尤其常见。SoundKeeper 按间隔从选定的输出设备播放极低振幅的白噪声，让设备保持唤醒，同时尽量听不见这段声音。
 
 ## ✨ 功能
 
@@ -90,6 +90,7 @@ python -m venv .venv
 - **开机启动** — 注册或取消当前用户的 Windows 登录启动项。
 - **设置** — 选择等待时长、播放时长，或只恢复这两项的默认值。
 - **语言** — 跟随系统或手动选择。菜单会马上更新，语言名称用各自的语言显示。
+- **保活输出** — 跟随系统默认输出，或选择一个 WASAPI 立体声设备。例如，在电视播放其他声音时，仍可单独给蓝牙音箱保活。
 - **退出** — 停止播放并退出。
 
 橙色图标表示播放失败。程序会重新检查输出格式，并每 5 秒重试一次。绿色只表示当前没有报播放错误，不能保证某台设备一定不待机。
@@ -118,6 +119,18 @@ Windows 里显示仍已连接，不代表设备自己没有待机。
 
 等待从**本次播放结束之后**开始计算。默认播放 1 秒、再等 55 秒，两次播放开始之间大约 56 秒。等待时长仍应短于设备自己的待机时间。很短的声音不一定能唤醒所有设备。
 
+### 开机启动与进程数量
+
+「开机启动」控制当前用户的一条 Windows Run 注册表记录。手动运行另一份程序不会改写该记录。若启动项指向其他路径，选「改用当前版本开机启动」即可替换。取消勾选「开机启动」可移除该记录，即使它仍指向旧版。切换版本前请先退出原托盘程序。播放日志会记录启动命令。
+
+目录版空闲时只有一个进程，请将 EXE 与 `_internal` 文件夹放在一起。单文件版还会保留一个 PyInstaller 启动进程。两个版本都会在播放时短暂启动工作进程，以刷新设备并隔离驱动卡顿。程序每次最多生成 4096 帧立体声样本，无需 NumPy 或 OpenBLAS。
+
+### 输出选择与播放日志
+
+每次尝试播放时都会刷新设备列表。`output_name` 留空时跟随系统默认输出。选择设备后，程序会保存完整设备名。找不到该设备或有多个同名设备时，程序会重试，避免误发到其他设备。Windows 重新连接音箱后，程序可在下次尝试时恢复播放。
+
+在 `%APPDATA%\SoundKeeper\playback.log` 中可查看时间、设备名、播放参数和错误。日志达到 256 KiB 后轮换，保留一份备份。
+
 ### 偏好文件
 
 每个 Windows 用户一份：`%APPDATA%\SoundKeeper\config.json`。修改前先退出 SoundKeeper。
@@ -128,7 +141,8 @@ Windows 里显示仍已连接，不代表设备自己没有待机。
   "duration_seconds": 1.0,
   "amplitude": 0.0001,
   "sample_rate": "auto",
-  "language": "auto"
+  "language": "auto",
+  "output_name": ""
 }
 ```
 
@@ -136,7 +150,7 @@ JSON 数值不限于菜单预设。`wait_seconds` 为 0.1 到 86400 秒，`durat
 
 采样率为 `auto` 时，先检查设备默认值能否用于立体声 float32，再尝试 44100 Hz 和 48000 Hz。文件里只保存你的选择，不保存检测结果。语言为 `auto` 时按 Windows 界面语言顺序匹配，没有支持的语言就用英文。各种中文区域设置目前都显示简体中文。
 
-**恢复默认**只重置等待时长和播放时长。语言、振幅、采样率和开机启动保持不变。每次启动时保活都是开启的。
+**恢复默认**只重置等待时长和播放时长。保活输出、语言、振幅、采样率和开机启动保持不变。每次启动时保活都是开启的。
 
 ### 源码默认值
 
@@ -157,15 +171,18 @@ DEFAULT_LANGUAGE = "auto"
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec
+
+# 目录版
+.\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec -- --onedir
 ```
 
 生成文件为 `dist\SoundKeeper.exe`。spec 和下面这条命令都会带上 `SoundKeeper.manifest`（Per-Monitor V2 DPI，并在旧版 Windows 上回退）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m PyInstaller --onefile --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
+.\.venv\Scripts\python.exe -m PyInstaller --onefile --exclude-module numpy --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
 ```
 
-如果 exe 被占用，先退出 SoundKeeper 再构建。本地单文件构建大约 28 MiB。体积和内存随 Python、依赖和声卡驱动变化。单文件程序运行时还需要临时磁盘空间解压运行库。
+如果 exe 被占用，先退出 SoundKeeper 再构建。体积和内存随 Python、依赖和声卡驱动变化。单文件程序运行时还需要临时磁盘空间解压运行库。
 
 ## 🐛 故障排查
 
@@ -179,7 +196,7 @@ DEFAULT_LANGUAGE = "auto"
 
 - 确认有可用的输出设备。
 - 如果指定了固定采样率，确认设备支持它。
-- 重新连接设备后，退出并再次启动。有些驱动只有重启程序才会刷新设备列表。
+- 在 Windows 中重新连接设备。若设备已改名，请在「保活输出」里重新选择。
 
 ### 提示程序已在运行
 
@@ -225,7 +242,7 @@ MIT，见 [LICENSE](LICENSE)。
 - **[Jazzwind](https://github.com/Jazzwind)** 在[拉取请求 #1](https://github.com/Deimz/SoundKeeper/pull/1) 中加入了托盘设置、六种语言、偏好保存、自动采样率、播放错误状态和高 DPI 菜单。感谢。
 - 托盘使用 [pystray](https://github.com/moses-palmer/pystray)。
 - 音频播放使用 [sounddevice](https://python-sounddevice.readthedocs.io/)。
-- 图像和采样使用 Pillow 与 NumPy。
+- 托盘图标使用 Pillow，音频采样使用 Python 标准库。
 - 图标由 Gemini 生成。
 
 ## 💬 支持

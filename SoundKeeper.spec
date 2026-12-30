@@ -1,6 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 
+import sys
+
+# Use "SoundKeeper.spec -- --onedir" for a single resident process.
+folder = "--onedir" in sys.argv
+
 a = Analysis(
     ['soundkeeper.py'],
     pathex=[],
@@ -10,7 +15,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['numpy'],
     noarchive=False,
     optimize=0,
 )
@@ -19,10 +24,10 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
+    *([] if folder else [a.binaries, a.datas]),
     [],
     name='SoundKeeper',
+    exclude_binaries=folder,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -38,3 +43,6 @@ exe = EXE(
     entitlements_file=None,
     icon=['icon.ico'],
 )
+
+if folder:
+    bundle = COLLECT(exe, a.binaries, a.datas, name='SoundKeeper', upx=False)

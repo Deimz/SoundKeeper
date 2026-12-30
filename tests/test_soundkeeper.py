@@ -156,6 +156,51 @@ class AudioTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         self.output = soundkeeper.AudioOutput()
 
+    def test_pinned_output_never_falls_back_or_guesses(self):
+        tv = dict(self.device, name="TV")
+        speaker = dict(self.device, name="Speaker", index=12)
+        for devices in ([tv], [tv, speaker, speaker]):
+            with self.assertRaises(RuntimeError):
+                soundkeeper.resolve_output(devices, "Speaker")
+        self.assertIs(soundkeeper.resolve_output([tv, speaker], "Speaker"), speaker)
+        self.query.assert_not_called()
+        self.assertEqual(soundkeeper.resolve_output([], ""), self.device)
+
+    def test_reconnect_resolves_new_index_without_playing_on_tv(self):
+        tv = dict(self.device, name="TV")
+        before = dict(self.device, name="Speaker", index=5)
+        after = dict(before, index=9)
+        settings = Settings(output_name="Speaker", duration_seconds=0.01)
+        replies = []
+        inventories = [[tv, before], [tv], [tv, after]]
+        with (
+            patch("soundkeeper.stereo_outputs", side_effect=inventories),
+            patch("soundkeeper.sd.RawOutputStream") as play,
+        ):
+            play.return_value.__enter__.return_value.write.return_value = False
+            for _ in inventories:
+                connection = Mock()
+                soundkeeper.play_once(connection, settings)
+                replies.append(connection.send.call_args.args[0][1])
+                connection.close.assert_called_once()
+        self.assertEqual(replies, [True, False, True])
+        self.assertEqual([c.kwargs["device"] for c in play.call_args_list], [5, 9])
+        self.query.assert_not_called()
+
+    def test_excludes_capture_mono_and_other_hosts(self):
+        devices = [
+            self.device,
+            dict(self.device, max_output_channels=0),
+            dict(self.device, max_output_channels=1),
+            dict(self.device, hostapi=1),
+        ]
+        self.query.return_value = devices
+        with patch(
+            "soundkeeper.sd.query_hostapis",
+            return_value=[{"name": "Windows WASAPI"}, {"name": "MME"}],
+        ):
+            self.assertEqual(soundkeeper.stereo_outputs(), [self.device])
+
     def test_prefers_default_and_caches_checks(self):
         self.assertEqual(self.output.select_format(), (2, 96000))
         self.assertEqual(self.output.select_format(), (2, 96000))
@@ -187,7 +232,7 @@ class AudioTests(unittest.TestCase):
         self.output.select_format()
         self.assertEqual(self.check.call_count, 2)
         with patch(
-            "soundkeeper.sd.play",
+            "soundkeeper.sd.RawOutputStream",
             side_effect=soundkeeper.sd.PortAudioError("disconnected"),
         ):
             with self.assertRaises(soundkeeper.sd.PortAudioError):
@@ -201,13 +246,29 @@ class AudioTests(unittest.TestCase):
         self.assertIsNone(self.output.samplerate)
 
     def test_playback_uses_selected_rate_duration_and_configured_amplitude(self):
-        with patch("soundkeeper.sd.play") as play, patch("soundkeeper.sd.wait"):
+        with patch("soundkeeper.sd.RawOutputStream") as play:
+            stream = play.return_value.__enter__.return_value
+            stream.write.return_value = False
             self.output.play(0.01, 0.0002, "auto")
-        noise, rate = play.call_args.args
-        self.assertEqual(rate, 96000)
-        self.assertEqual(noise.shape, (960, 2))
-        self.assertEqual(str(noise.dtype), "float32")
-        self.assertLessEqual(abs(noise).max(), 0.0002)
+        play.assert_called_once_with(
+            device=2, samplerate=96000, channels=2, dtype="float32"
+        )
+        (noise,) = stream.write.call_args.args
+        self.assertEqual(len(noise), 960 * 2)
+        self.assertEqual(noise.itemsize, 4)
+        self.assertLessEqual(max(map(abs, noise)), 0.0002)
+
+    def test_bounded_stereo_blocks_include_final_frame(self):
+        blocks = list(soundkeeper.noise_blocks(8193, 0))
+        self.assertEqual([len(b) for b in blocks], [8192, 8192, 2])
+        self.assertFalse(any(any(block) for block in blocks))
+
+    def test_driver_underflow_is_reported(self):
+        with patch("soundkeeper.sd.RawOutputStream") as play:
+            play.return_value.__enter__.return_value.write.return_value = True
+            with self.assertRaisesRegex(RuntimeError, "underflow"):
+                self.output.play(0.01, 0.0001, "auto")
+        self.assertIsNone(self.output.device_key)
 
     def test_fixed_rate_overrides_default_and_changes_cached_format(self):
         self.assertEqual(self.output.select_format(), (2, 96000))
@@ -292,6 +353,41 @@ class MenuTests(unittest.TestCase):
             ),
         )
 
+    def test_pin_survives_disconnect_and_can_be_cleared(self):
+        self.app.output.names = ("Speaker",)
+        menu = self.app.icon.menu.items[4].submenu
+        list(menu)[1](self.app.icon)
+        self.app.output.names = ()
+        self.assertEqual(load_settings(self.path).output_name, "Speaker")
+        self.assertTrue(list(menu)[1].checked)
+        next(iter(menu))(self.app.icon)
+        self.assertEqual(load_settings(self.path).output_name, "")
+
+    def test_startup_can_move_or_disable_an_older_copy(self):
+        with (
+            patch("soundkeeper.registered_startup", return_value="old.exe"),
+            patch("soundkeeper.winreg.CreateKeyEx") as create,
+            patch("soundkeeper.winreg.SetValueEx") as write,
+            patch("soundkeeper.winreg.DeleteValue") as delete,
+        ):
+            self.assertTrue(soundkeeper.other_startup())
+            self.app.move_startup(self.app.icon, None)
+            key = create.return_value.__enter__.return_value
+            write.assert_called_once_with(
+                key,
+                "SoundKeeper",
+                0,
+                soundkeeper.winreg.REG_SZ,
+                soundkeeper.startup_command(),
+            )
+            self.app.toggle_startup(self.app.icon, None)
+            delete.assert_called_once_with(key, "SoundKeeper")
+
+    def test_no_migration_when_disabled_or_current(self):
+        for value in (None, soundkeeper.startup_command()):
+            with patch("soundkeeper.registered_startup", return_value=value):
+                self.assertFalse(soundkeeper.other_startup())
+
     def test_quit_interrupts_long_wait(self):
         played = threading.Event()
         self.app.settings = replace(self.app.settings, wait_seconds=895)
@@ -299,8 +395,7 @@ class MenuTests(unittest.TestCase):
         worker = threading.Thread(target=self.app.play_keep_alive_sound, daemon=True)
         worker.start()
         self.assertTrue(played.wait(2))
-        with patch("soundkeeper.sd.stop"):
-            self.app.quit(self.app.icon, None)
+        self.app.quit(self.app.icon, None)
         worker.join(2)
         self.assertFalse(worker.is_alive())
 
@@ -314,8 +409,7 @@ class MenuTests(unittest.TestCase):
             self.app.toggle_activation(self.app.icon, None)
             self.assertTrue(played.wait(2))
         finally:
-            with patch("soundkeeper.sd.stop"):
-                self.app.quit(self.app.icon, None)
+            self.app.quit(self.app.icon, None)
             worker.join(2)
         self.assertFalse(worker.is_alive())
 
