@@ -119,6 +119,12 @@ Windows 里显示仍已连接，不代表设备自己没有待机。
 
 等待从**本次播放结束之后**开始计算。默认播放 1 秒、再等 55 秒，两次播放开始之间大约 56 秒。等待时长仍应短于设备自己的待机时间。很短的声音不一定能唤醒所有设备。
 
+### 开机启动与进程数量
+
+「开机启动」控制当前用户的一条 Windows Run 注册表记录。手动运行另一份程序不会改写该记录。若启动项指向其他路径，选「改用当前版本开机启动」即可替换。取消勾选「开机启动」可移除该记录，即使它仍指向旧版。切换版本前请先退出原托盘程序。播放日志会记录启动命令。
+
+目录版空闲时只有一个进程，请将 EXE 与 `_internal` 文件夹放在一起。单文件版还会保留一个 PyInstaller 启动进程。两个版本都会在播放时短暂启动工作进程，以刷新设备并隔离驱动卡顿。程序每次最多生成 4096 帧立体声样本，无需 NumPy 或 OpenBLAS。
+
 ### 输出选择与播放日志
 
 每次尝试播放时都会刷新设备列表。`output_name` 留空时跟随系统默认输出。选择设备后，程序会保存完整设备名。找不到该设备或有多个同名设备时，程序会重试，避免误发到其他设备。Windows 重新连接音箱后，程序可在下次尝试时恢复播放。
@@ -165,15 +171,18 @@ DEFAULT_LANGUAGE = "auto"
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec
+
+# 目录版
+.\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec -- --onedir
 ```
 
 生成文件为 `dist\SoundKeeper.exe`。spec 和下面这条命令都会带上 `SoundKeeper.manifest`（Per-Monitor V2 DPI，并在旧版 Windows 上回退）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m PyInstaller --onefile --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
+.\.venv\Scripts\python.exe -m PyInstaller --onefile --exclude-module numpy --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
 ```
 
-如果 exe 被占用，先退出 SoundKeeper 再构建。本地单文件构建大约 28 MiB。体积和内存随 Python、依赖和声卡驱动变化。单文件程序运行时还需要临时磁盘空间解压运行库。
+如果 exe 被占用，先退出 SoundKeeper 再构建。体积和内存随 Python、依赖和声卡驱动变化。单文件程序运行时还需要临时磁盘空间解压运行库。
 
 ## 🐛 故障排查
 
@@ -233,7 +242,7 @@ MIT，见 [LICENSE](LICENSE)。
 - **[Jazzwind](https://github.com/Jazzwind)** 在[拉取请求 #1](https://github.com/Deimz/SoundKeeper/pull/1) 中加入了托盘设置、六种语言、偏好保存、自动采样率、播放错误状态和高 DPI 菜单。感谢。
 - 托盘使用 [pystray](https://github.com/moses-palmer/pystray)。
 - 音频播放使用 [sounddevice](https://python-sounddevice.readthedocs.io/)。
-- 图像和采样使用 Pillow 与 NumPy。
+- 托盘图标使用 Pillow，音频采样使用 Python 标准库。
 - 图标由 Gemini 生成。
 
 ## 💬 支持

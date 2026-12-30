@@ -119,6 +119,12 @@ Change timing and language from the tray. You do not need to edit code or rebuil
 
 The wait starts **after** the sound finishes. With the defaults, a new burst starts about every 56 seconds. A longer wait still has to be shorter than the device’s own timeout. A very short burst does not keep every device awake.
 
+### Startup and process count
+
+**Launch at Startup** controls one per-user Windows Run entry. Opening another copy leaves that entry unchanged. If it points elsewhere, choose **Use this copy at startup** to replace it. Uncheck **Launch at Startup** to remove the entry even if it points to an older copy. Exit the old tray app before switching. The local playback log records the launch command.
+
+The folder build keeps one process open between bursts. Keep the EXE and its `_internal` folder together. The standalone EXE also runs a PyInstaller launcher while the tray is open. Both builds briefly start an audio worker for each burst to refresh devices and isolate driver hangs. Samples are generated in blocks of up to 4096 stereo frames without NumPy or OpenBLAS.
+
 ### Output selection and playback logs
 
 The device list refreshes on each playback attempt. An empty `output_name` follows Windows. Choosing a device saves its full name. If that name is missing or matches multiple outputs, SoundKeeper retries without playing elsewhere. Once Windows reconnects the device, the next attempt can use it again.
@@ -165,15 +171,18 @@ On first launch these values create the JSON file. A valid field already in that
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller
 .\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec
+
+# Folder build
+.\.venv\Scripts\python.exe -m PyInstaller SoundKeeper.spec -- --onedir
 ```
 
 The executable is `dist\SoundKeeper.exe`. The spec file and the command below both attach `SoundKeeper.manifest` (Per-Monitor V2 DPI awareness, with fallbacks for older Windows):
 
 ```powershell
-.\.venv\Scripts\python.exe -m PyInstaller --onefile --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
+.\.venv\Scripts\python.exe -m PyInstaller --onefile --exclude-module numpy --windowed --manifest=SoundKeeper.manifest --icon=icon.ico --name SoundKeeper soundkeeper.py
 ```
 
-Close SoundKeeper before building if the exe is locked. A local one-file build was about 28 MiB. Size and memory use depend on Python, the dependencies, and the audio driver. One-file builds also need temporary disk space to unpack their runtime.
+Close SoundKeeper before building if the exe is locked. Size and memory use depend on Python, the dependencies, and the audio driver. One-file builds also need temporary disk space to unpack their runtime.
 
 ## 🐛 Troubleshooting
 
@@ -233,7 +242,7 @@ MIT. See [LICENSE](LICENSE).
 - **[Jazzwind](https://github.com/Jazzwind)** added the tray settings, the six languages, saved preferences, automatic sample-rate selection, playback-error status, and high-DPI menus in [pull request #1](https://github.com/Deimz/SoundKeeper/pull/1). Thank you.
 - Tray integration uses [pystray](https://github.com/moses-palmer/pystray).
 - Playback uses [sounddevice](https://python-sounddevice.readthedocs.io/).
-- Images and samples use Pillow and NumPy.
+- Tray icons use Pillow. Audio samples use the standard library.
 - The icon was generated with Gemini.
 
 ## 💬 Support
